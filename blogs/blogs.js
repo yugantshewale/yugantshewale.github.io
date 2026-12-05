@@ -110,7 +110,7 @@ async function loadBlogs() {
         blogTable.replaceChildren(...posts.map(buildRow));
     } catch (error) {
         console.error("Blog list error:", error);
-        showNotice(error.message);
+        showNotice("Couldn't load the post list. Please try again.");
     }
 }
 

@@ -189,7 +189,7 @@ async function init() {
         setDocumentTitle(blog);
     } catch (error) {
         console.error(error);
-        showNotice(error.message);
+        showNotice("Couldn't load this post. Please try again.");
     } finally {
         blogContent.setAttribute('aria-busy', 'false');
     }
