@@ -1,116 +1,116 @@
-/// translator///  
-const tokenTypes = Object.freeze({
-    HEADING: '__Heading__',
-    BODY: '__Body__',
-    END: '__END__',
-    WORD: 'SIMPLE WORD'
-})
+const blogTable = document.querySelector(".blogs-cards");
 
-class Token {
-    constructor(tokenType, value = undefined) {
-        this.tokenType = tokenType;
-        this.value = value
+function normalizeEntry(entry) {
+    if (typeof entry === "string") {
+        return {
+            file: entry,
+            title: entry.replace(/\.txt$/i, ""),
+        };
     }
+
+    if (entry && typeof entry === "object" && typeof entry.file === "string") {
+        return {
+            file: entry.file,
+            title: entry.title || entry.file.replace(/\.txt$/i, ""),
+            date: entry.date,
+            excerpt: entry.excerpt,
+        };
+    }
+
+    return null;
 }
 
-async function tokenization(file_path) {
-    let curr_idx = 0; //shows the current index in the file
-    let data = "";
-    const response = await fetch(file_path);
-    if (!response.ok) {
-        throw new Error(`Couldn't read file: ${response.status}`);
-    }
-    data = await response.text();
-    const peek = (offset = 0) => {
-        return data.at(curr_idx + offset) ?? null;
-    }
-    const consume = () => {
-        return data.at(curr_idx++) ?? null;
-    }
-   
-    let tokens = [];
-    let word = '';//a buffer to store word or a continuous string
-    while (peek() !== null) {
-        if (/\s/.test(peek())) { //check white  space
-            consume();
-            // continue;
-            word = '';
-        }
-        while (peek() !== null && !/\s/.test(peek())) {
-            word += consume(); //consume the character
-        }
-        if (word === '__Heading__') {
-            tokens.push(new Token(tokenTypes.HEADING));
-        } else if (word === '__END__') {
-            tokens.push(new Token(tokenTypes.END));
-        }else if (word === '__Body__') {
-            tokens.push(new Token(tokenTypes.BODY));
-        } else {
-            tokens.push(new Token(tokenTypes.WORD, word));
-        }
-    }
-    return tokens;
-}
+function formatDate(value) {
+    const date = new Date(value);
 
-function generator(tokens) {
-    let blog = document.createElement("div");
-    const stack = [];
-    let heading = '', body = '';
-    tokens.forEach((token, index) => { 
-        if (token.tokenType === tokenTypes.HEADING) { //Heading started
-            stack.push(token);
-        } else if (token.tokenType === tokenTypes.END) {
-            if (stack[stack.length - 1] == tokenTypes.HEADING) {
-                let headingElement = document.createElement('h1');
-                headingElement.innerText = heading;
-                heading = '';
-                blog.appendChild(heading);
-            }else if (stack[stack.length - 1] == tokenTypes.BODY) {
-                let paragraphElement = document.createElement('p');
-                paragraphElement.innerText = body;
-                body = '';
-                blog.appendChild(paragraphElement);
-            }
-            stack.pop();//pop the last one
-        }else if (token.tokenType === tokenTypes.BODY) { //body started
-            stack.push(token);
-        } else {
-            if (stack[stack.length - 1] == tokenTypes.HEADING) {
-                while (token[index] <= token.length && token[index] !== tokenTypes.END) {
-                    heading += token[index].value ;
-                    index++;
-                }
-            }
-            else if (stack[stack.length - 1] == tokenTypes.BODY) {
-                while (token[index] <= token.length && token[index] !== tokenTypes.END) {
-                    body += token[index].value ;
-                    index++;
-                }
-            }
-        }
+    if (Number.isNaN(date.getTime())) {
+        return value;
+    }
+
+    return date.toLocaleDateString(undefined, {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
     });
 }
-//////////////////////////////////////////////////////
-const blogTable = document.querySelector('.blogs-cards');
+
+function buildRow(post) {
+    const row = document.createElement("a");
+    row.className = "blog-row";
+    row.href = `./detailed-blog.html?blog=${encodeURIComponent(post.file)}`;
+
+    const main = document.createElement("div");
+    main.className = "blog-row__main";
+
+    const title = document.createElement("span");
+    title.className = "blog-row__title";
+    title.textContent = post.title;
+    main.appendChild(title);
+
+    if (post.excerpt) {
+        const excerpt = document.createElement("span");
+        excerpt.className = "blog-row__excerpt";
+        excerpt.textContent = post.excerpt;
+        main.appendChild(excerpt);
+    }
+
+    const aside = document.createElement("div");
+    aside.className = "blog-row__aside";
+
+    if (post.date) {
+        const meta = document.createElement("span");
+        meta.className = "blog-row__meta";
+        meta.textContent = formatDate(post.date);
+        aside.appendChild(meta);
+    }
+
+    const arrow = document.createElement("span");
+    arrow.className = "blog-row__arrow";
+    arrow.setAttribute("aria-hidden", "true");
+    arrow.textContent = "→";
+    aside.appendChild(arrow);
+
+    row.append(main, aside);
+    return row;
+}
+
+function showNotice(message) {
+    if (!blogTable) {
+        return;
+    }
+
+    const notice = document.createElement("p");
+    notice.className = "notice";
+    notice.textContent = message;
+    blogTable.replaceChildren(notice);
+}
 
 async function loadBlogs() {
+    if (!blogTable) {
+        return;
+    }
+
     try {
-        const response = await fetch('./blog-contents.json');
+        const response = await fetch("./blog-contents.json");
+
         if (!response.ok) {
-            throw new Error('Unable to load blog list');
+            throw new Error(`Unable to load blog list (${response.status})`);
         }
-        const blogs = await response.json();
 
-        blogs.forEach(filename => {
-            const anchor = document.createElement('a');
+        const data = await response.json();
+        const posts = (Array.isArray(data) ? data : [])
+            .map(normalizeEntry)
+            .filter(Boolean);
 
-            anchor.textContent = filename.replace(/\.txt$/, '');
-            anchor.href = `./detailed-blog.html?blog=${encodeURIComponent(filename)}`;
+        if (posts.length === 0) {
+            showNotice("No posts yet.");
+            return;
+        }
 
-            blogTable.appendChild(anchor);
-        });
+        blogTable.replaceChildren(...posts.map(buildRow));
     } catch (error) {
-        blogTable.textContent = error.message;
+        console.error("Blog list error:", error);
+        showNotice(error.message);
     }
 }
 
