@@ -541,6 +541,7 @@ main:focus {
 
 .blog-row__main {
     min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .blog-row__title {
@@ -680,6 +681,9 @@ main:focus {
         scroll-behavior: auto !important;
     }
 
+    .blog-row:hover .blog-row__arrow {
+        transform: none;
+    }
 }
 
 /* ---------- Responsive ------------------------------------ */

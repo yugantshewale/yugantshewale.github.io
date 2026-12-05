@@ -177,7 +177,7 @@ async function init() {
     const params = new URLSearchParams(window.location.search);
     const filename = params.get('blog');
 
-    if (!filename || filename.includes('/') || filename.includes('\\')) {
+    if (!filename || /^\.+$/.test(filename) || filename.includes('/') || filename.includes('\\')) {
         showNotice('Invalid blog filename.');
         blogContent.setAttribute('aria-busy', 'false');
         return;
@@ -185,6 +185,12 @@ async function init() {
 
     try {
         const blog = await loadBlog(filename);
+
+        if (blog.children.length === 0) {
+            showNotice("Couldn't load this post. Please try again.");
+            return;
+        }
+
         blogContent.replaceChildren(blog);
         setDocumentTitle(blog);
     } catch (error) {
