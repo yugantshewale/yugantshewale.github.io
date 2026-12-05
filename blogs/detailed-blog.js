@@ -140,43 +140,58 @@ function generator(tokens) {
 
 const blogContent = document.querySelector('.blog-content');
 
-// async function loadBlog(filename) {
-//     const tokens = await tokenization(
-//         `./content/${encodeURIComponent(filename)}`
-//     );
-// 
-//     return generator(tokens);
-// }
 async function loadBlog(filename) {
     const tokens = await tokenization(
         `./content/${encodeURIComponent(filename)}`
     );
 
-    console.log('TOKENS:', tokens);
-
-    const blog = generator(tokens);
-
-    console.log('GENERATED HTML:', blog.innerHTML);
-
-    return blog;
+    return generator(tokens);
 }
+
+function showNotice(message) {
+    if (!blogContent) {
+        return;
+    }
+
+    const notice = document.createElement('p');
+    notice.className = 'notice';
+    notice.textContent = message;
+    blogContent.replaceChildren(notice);
+}
+
+function setDocumentTitle(blog) {
+    const heading = blog.querySelector('h1')?.textContent?.trim();
+
+    if (heading) {
+        document.title = `${heading} | Yugant Shewale`;
+    }
+}
+
 async function init() {
+    if (!blogContent) {
+        return;
+    }
+
+    blogContent.setAttribute('aria-busy', 'true');
+
     const params = new URLSearchParams(window.location.search);
     const filename = params.get('blog');
 
     if (!filename || filename.includes('/') || filename.includes('\\')) {
-        blogContent.textContent = 'Invalid blog filename.';
+        showNotice('Invalid blog filename.');
+        blogContent.setAttribute('aria-busy', 'false');
         return;
     }
 
     try {
         const blog = await loadBlog(filename);
-
         blogContent.replaceChildren(blog);
-
+        setDocumentTitle(blog);
     } catch (error) {
         console.error(error);
-        blogContent.textContent = error.message;
+        showNotice(error.message);
+    } finally {
+        blogContent.setAttribute('aria-busy', 'false');
     }
 }
 
